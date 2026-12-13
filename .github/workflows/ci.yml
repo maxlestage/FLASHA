@@ -1,7 +1,7 @@
 # Tests every push: the website (Rust, Paquets) and the iOS app (Swift). When
 # everything is green, the branch is merged into master automatically (branches
 # named wip/... are not), then master is deployed to GitHub Pages (pages.yml)
-# and to Heroku (heroku.yml).
+# (Render redeploys master by itself).
 
 name: CI
 
@@ -94,4 +94,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh workflow run pages.yml --ref master --repo "$GITHUB_REPOSITORY"
-          gh workflow run heroku.yml --ref master --repo "$GITHUB_REPOSITORY"
