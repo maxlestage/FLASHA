@@ -54,7 +54,7 @@ pub fn install(_props: &str) -> Node {
                 .class("btn btn--primary")
                 .attr("type", "button")
                 .bool_attr("hidden", move || !available.get())
-                .on_click(move |_| prompt_install(available))
+                .on_click(move |_| prompt_install())
                 .text("Installer FLASHA"),
         )
         .child(
@@ -81,8 +81,8 @@ fn listen_for_install(available: State<bool>, installed: State<bool>) {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn prompt_install(available: State<bool>) {
-    client::prompt(available);
+fn prompt_install() {
+    client::prompt();
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -95,7 +95,7 @@ fn copy_link(_url: &str, _status: State<String>) {}
 fn listen_for_install(_available: State<bool>, _installed: State<bool>) {}
 
 #[cfg(not(target_arch = "wasm32"))]
-fn prompt_install(_available: State<bool>) {}
+fn prompt_install() {}
 
 #[cfg(target_arch = "wasm32")]
 mod client {
@@ -109,6 +109,16 @@ mod client {
     thread_local! {
         /// La proposition d'installation, gardée jusqu'au toucher du bouton.
         static PROMPT: RefCell<Option<web_sys::Event>> = const { RefCell::new(None) };
+        /// Chaque bouton « Installer » de la page (la section et le pied de page) : ils
+        /// se montrent et se cachent ensemble.
+        static BUTTONS: RefCell<Vec<State<bool>>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn show(on: bool) {
+        let buttons = BUTTONS.with(|b| b.borrow().clone());
+        for button in buttons {
+            button.set(on);
+        }
     }
 
     pub fn share(url: &str, status: State<String>) {
@@ -154,11 +164,12 @@ mod client {
         let Some(window) = web_sys::window() else {
             return;
         };
+        BUTTONS.with(|b| b.borrow_mut().push(available));
         let on_prompt = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
             // Le navigateur attend notre bouton au lieu de sa bannière.
             event.prevent_default();
             PROMPT.with(|prompt| *prompt.borrow_mut() = Some(event));
-            available.set(true);
+            show(true);
         });
         let _ = window.add_event_listener_with_callback(
             "beforeinstallprompt",
@@ -167,7 +178,7 @@ mod client {
         on_prompt.forget();
         let on_installed =
             Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
-                available.set(false);
+                show(false);
                 installed.set(true);
             });
         let _ = window.add_event_listener_with_callback(
@@ -177,7 +188,7 @@ mod client {
         on_installed.forget();
     }
 
-    pub fn prompt(available: State<bool>) {
+    pub fn prompt() {
         PROMPT.with(|prompt| {
             if let Some(event) = prompt.borrow_mut().take()
                 && let Ok(function) = js_sys::Reflect::get(&event, &JsValue::from_str("prompt"))
@@ -186,6 +197,6 @@ mod client {
                 let _ = function.call0(&event);
             }
         });
-        available.set(false);
+        show(false);
     }
 }

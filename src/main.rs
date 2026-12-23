@@ -14,13 +14,18 @@ use paquets::active::Seo;
 use paquets::prelude::*;
 
 mod export;
+mod pwa;
 mod relay;
 
 const TITLE: &str = "FLASHA — Chaque instant se révèle.";
 const DESCRIPTION: &str = "FLASHA, l'appli photo où chaque instant se révèle : Flashs éphémères, Pellicule de 24 poses, Planche des amis, Talka. Tout chiffré sur ton téléphone, sans base de données.";
 
-/// Les couleurs de FLASHA (voir `public/flasha.css`).
-const PAPER: &str = "#F2ECE1";
+/// Le dépôt du projet.
+const REPOSITORY: &str = "https://github.com/maxlestage/FLASHA";
+
+/// Les autres pages du site.
+const LEGAL: &str = "/mentions-legales/";
+const OFFLINE: &str = "/hors-ligne/";
 
 /// Le logo, « l'Éclat » : un tirage rond sur fond cyanotype, et l'étincelle du flash.
 const LOGO: &str = r##"<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true" focusable="false"><rect width="48" height="48" rx="11" fill="#1D3FD1"/><circle cx="21.5" cy="27" r="12.5" fill="#F2ECE1"/><path d="M34.5 4C35.4 10.6 36.9 12.1 43.5 13C36.9 13.9 35.4 15.4 34.5 22C33.6 15.4 32.1 13.9 25.5 13C32.1 12.1 33.6 10.6 34.5 4Z" fill="#FF5B2E"/></svg>"##;
@@ -192,7 +197,7 @@ fn header_bar() -> Element {
             .class("wrap top__inner")
             .child(
                 a().class("brand")
-                    .href("#accueil")
+                    .href("/")
                     .attr("aria-label", "FLASHA, accueil")
                     .child(span().class("brand__logo").html(LOGO))
                     .child(span().class("brand__name").text("flasha")),
@@ -201,16 +206,16 @@ fn header_bar() -> Element {
                 nav()
                     .class("top__nav")
                     .attr("aria-label", "Sections")
-                    .child(a().href("#experiences").text("L'appli"))
-                    .child(a().href("#flashs").text("Flashs"))
-                    .child(a().href("#pellicule").text("Pellicule"))
-                    .child(a().href("#planche").text("Planche"))
-                    .child(a().href("#talka").text("Talka"))
-                    .child(a().href("#confidentialite").text("Secret")),
+                    .child(a().href("/#experiences").text("L'appli"))
+                    .child(a().href("/#flashs").text("Flashs"))
+                    .child(a().href("/#pellicule").text("Pellicule"))
+                    .child(a().href("/#planche").text("Planche"))
+                    .child(a().href("/#talka").text("Talka"))
+                    .child(a().href("/#confidentialite").text("Secret")),
             )
             .child(
                 a().class("btn btn--primary btn--sm")
-                    .href("#installer")
+                    .href("/#installer")
                     .text("Installer"),
             ),
     )
@@ -791,59 +796,320 @@ fn install_section() -> Element {
         )
 }
 
+/// Les autres projets de l'auteur, publiés à côté de celui-ci.
+const SAME_AUTHOR: [&str; 7] = [
+    "Rythme", "Facile", "FERRO", "RYVEX", "VYRON", "HOSTRIX", "RUNIX",
+];
+
+/// Une colonne de liens du pied de page.
+fn footer_column(title: &'static str, links: Vec<(String, &'static str)>) -> Element {
+    nav()
+        .class("foot__col")
+        .attr("aria-label", title)
+        .child(h2().class("foot__title").text(title))
+        .child(ul().children(links.into_iter().map(|(href, label)| {
+            let external = href.starts_with("https://github.com/");
+            let link = a().href(href).text(label);
+            li().child(if external {
+                link.attr("rel", "noopener")
+            } else {
+                link
+            })
+        })))
+}
+
+/// Installer FLASHA depuis le pied de page : le bouton du navigateur quand il existe, et
+/// la marche à suivre partout, sans script. Masqué dans l'application installée.
+fn footer_install() -> Element {
+    let steps = [
+        (
+            "iPhone et iPad",
+            "dans Safari, touchez Partager, puis « Sur l'écran d'accueil ».",
+        ),
+        (
+            "Android",
+            "dans Chrome, ouvrez le menu ⋮, puis « Installer l'application ».",
+        ),
+        (
+            "Ordinateur",
+            "dans Chrome ou Edge, cliquez sur l'icône d'installation de la barre d'adresse.",
+        ),
+    ];
+    div()
+        .class("foot__install")
+        .child(
+            details()
+                .child(summary().text("Installer l'application"))
+                .child(ul().children(steps.into_iter().map(|(device, how)| {
+                    li().child(strong().text(format!("{device} :")))
+                        .child(text(format!(" {how}")))
+                }))),
+        )
+        .child(island("install", "", install))
+}
+
+/// Le pied de page : la marque, quatre colonnes de liens, l'installation, puis la
+/// signature et le bouton rond qui remonte.
 fn footer_bar() -> Element {
+    let home = |id: &str| format!("/#{id}");
     footer().class("foot").child(
         div()
             .class("wrap foot__inner")
             .child(
                 div()
-                    .class("brand")
-                    .child(span().class("brand__logo").html(LOGO))
-                    .child(span().class("brand__name").text("flasha")),
+                    .class("foot__grid")
+                    .child(
+                        div()
+                            .class("foot__brand")
+                            .child(
+                                a().class("brand")
+                                    .href("/")
+                                    .attr("aria-label", "FLASHA, accueil")
+                                    .child(span().class("brand__logo").html(LOGO))
+                                    .child(span().class("brand__name").text("flasha")),
+                            )
+                            .child(p().class("foot__motto").text("Chaque instant se révèle."))
+                            .child(p().class("muted").text(
+                                "L'appli photo des Flashs éphémères, de la Pellicule de 24 poses et de la Planche des amis.",
+                            ))
+                            .child(p().class("muted small").text(
+                                "Site écrit en Rust avec Paquets, sans traceur ni base de données.",
+                            )),
+                    )
+                    .child(footer_column(
+                        "Le produit",
+                        vec![
+                            (home("experiences"), "L'appli"),
+                            (home("camera"), "La chambre"),
+                            (home("flashs"), "Les Flashs"),
+                            (home("pellicule"), "La Pellicule"),
+                            (home("planche"), "La Planche"),
+                            (home("talka"), "Talka"),
+                            (home("offres"), "Les offres"),
+                        ],
+                    ))
+                    .child(footer_column(
+                        "Ressources",
+                        vec![
+                            (home("feuille-de-route"), "Feuille de route"),
+                            (home("partager"), "Partager FLASHA"),
+                            (REPOSITORY.to_owned(), "Code source"),
+                            (format!("{REPOSITORY}/issues"), "Signaler un problème"),
+                            (format!("{REPOSITORY}/commits/master"), "Nouveautés"),
+                            (
+                                "https://github.com/maxlestage/Paquets".to_owned(),
+                                "Fait avec Paquets",
+                            ),
+                        ],
+                    ))
+                    .child(footer_column(
+                        "Du même auteur",
+                        SAME_AUTHOR
+                            .into_iter()
+                            .map(|name| (format!("https://maxlestage.github.io/{name}/"), name))
+                            .collect(),
+                    ))
+                    .child(footer_column(
+                        "Informations légales",
+                        vec![
+                            (LEGAL.to_owned(), "Mentions légales"),
+                            (format!("{LEGAL}#donnees"), "Confidentialité"),
+                            (format!("{LEGAL}#licence"), "Licence"),
+                            (format!("{LEGAL}#polices"), "Polices utilisées"),
+                        ],
+                    )),
             )
-            .child(p().class("foot__motto").text("Chaque instant se révèle."))
-            .child(p().class("muted small").text(
-                "© 2026 FLASHA. Site écrit en Rust avec Paquets, sans traceur ni base de données.",
-            )),
+            .child(footer_install())
+            .child(
+                div()
+                    .class("foot__end")
+                    .child(p().text("© 2026 Maxime Nathan Lestage. Tous droits réservés."))
+                    .child(
+                        a().class("foot__up")
+                            .href("#top")
+                            .attr("aria-label", "Retour en haut de la page")
+                            .html(r#"<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7"/></svg>"#),
+                    )
+                    .child(p().class("foot__notice").text(
+                        "FLASHA est un projet indépendant, sans lien avec Apple, WhatsApp ou Telegram. Les noms et marques cités appartiennent à leurs propriétaires.",
+                    ))
+                    .child(span().class("foot__dash").attr("aria-hidden", "true"))
+                    .child(p().child(strong().text("Conçu et développé par Maxime Nathan Lestage"))),
+            ),
     )
+}
+
+/// La mise en page commune : l'en-tête, le contenu, le pied de page.
+fn layout(title: &str, description: &str, seo: Seo, content: Element) -> Page {
+    Page::new(title)
+        .lang("fr")
+        .description(description)
+        .seo(seo.site_name("FLASHA").locale("fr_FR"))
+        .plain()
+        .stylesheet(pwa::STYLESHEET.as_str())
+        .head(r##"<link rel="icon" href="/favicon.svg" type="image/svg+xml"/><link rel="preload" href="/fonts/fraunces-normal-400-900.woff2" as="font" type="font/woff2" crossorigin/><meta name="color-scheme" content="light dark"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/>"##)
+        .head(pwa::head_tags())
+        .view_transitions()
+        .body(a().class("skip").href("#contenu").text("Aller au contenu"))
+        .body(header_bar())
+        .body(content.id("contenu"))
+        .body(footer_bar())
 }
 
 async fn home(req: Request) -> Page {
     let url = public_url(&req);
-    Page::new(TITLE)
-        .lang("fr")
-        .description(DESCRIPTION)
-        .seo(
-            Seo::new()
-                .canonical(url.clone())
-                .image(format!("{url}og.png"))
-                .site_name("FLASHA")
-                .locale("fr_FR"),
-        )
-        .plain()
-        .stylesheet(concat!("/flasha.css?v=", env!("CARGO_PKG_VERSION")))
-        .head(r##"<link rel="icon" href="/favicon.svg" type="image/svg+xml"/><link rel="preload" href="/fonts/fraunces-normal-400-900.woff2" as="font" type="font/woff2" crossorigin/><meta name="color-scheme" content="light dark"/><meta name="apple-mobile-web-app-status-bar-style" content="default"/>"##)
-        .view_transitions()
-        .body(a().class("skip").href("#contenu").text("Aller au contenu"))
-        .body(header_bar())
-        .body(
-            html::main()
-                .id("contenu")
-                .child(hero())
-                .child(experiences())
-                .child(camera_section())
-                .child(flashs())
-                .child(pellicule())
-                .child(social())
-                .child(talka_section())
-                .child(privacy())
-                .child(edge())
-                .child(roadmap())
-                .child(plans())
-                .child(share_section(&url))
-                .child(install_section()),
-        )
-        .body(footer_bar())
+    layout(
+        TITLE,
+        DESCRIPTION,
+        Seo::new()
+            .canonical(url.clone())
+            .image(format!("{url}og.png")),
+        html::main()
+            .child(hero())
+            .child(experiences())
+            .child(camera_section())
+            .child(flashs())
+            .child(pellicule())
+            .child(social())
+            .child(talka_section())
+            .child(privacy())
+            .child(edge())
+            .child(roadmap())
+            .child(plans())
+            .child(share_section(&url))
+            .child(install_section()),
+    )
+}
+
+/// `GET /mentions-legales/` : l'éditeur, l'hébergeur, la licence et les données.
+async fn legal(req: Request) -> Page {
+    let url = public_url(&req);
+    let part = |id: &'static str, title: &'static str, texts: Vec<&'static str>| {
+        section()
+            .id(id)
+            .child(h2().text(title))
+            .children(texts.into_iter().map(|t| p().text(t)))
+    };
+    let content = html::main().class("section").child(
+        div()
+            .class("wrap prose")
+            .child(span().class("stamp").text("AU DOS DU TIRAGE"))
+            .child(h1().html("Mentions légales <em>et confidentialité</em>"))
+            .child(p().class("lead").text(
+                "Qui publie ce site, qui l'héberge, et ce qu'il garde sur votre appareil.",
+            ))
+            .child(part(
+                "editeur",
+                "Éditeur",
+                vec!["Ce site est édité par Maxime Nathan Lestage, à titre personnel."],
+            ).child(
+                p().child(text("Pour le joindre : "))
+                    .child(
+                        a().href(format!("{REPOSITORY}/issues"))
+                            .attr("rel", "noopener")
+                            .text("les tickets du projet sur GitHub"),
+                    )
+                    .child(text(".")),
+            ))
+            .child(part(
+                "hebergement",
+                "Hébergement",
+                vec!["GitHub Pages : GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis."],
+            ))
+            .child(part(
+                "licence",
+                "Licence",
+                vec![
+                    "Le code, les textes, le logo et les images de FLASHA : © 2026 Maxime Nathan Lestage, tous droits réservés.",
+                    "Le code est publié sur GitHub, où chacun peut le lire. Il ne peut être ni copié ni réutilisé sans l'autorisation écrite de l'auteur.",
+                ],
+            ))
+            .child(part(
+                "polices",
+                "Polices utilisées",
+                vec!["Fraunces (Undercase Type), Instrument Sans (Instrument) et JetBrains Mono (JetBrains), sous licence SIL Open Font License 1.1. Elles sont hébergées sur ce site."],
+            ))
+            .child(part(
+                "donnees",
+                "Confidentialité",
+                vec![
+                    "Ces lignes parlent de ce site. L'application iPhone est un programme distinct.",
+                    "Aucun cookie, aucun traceur, aucune publicité, aucune mesure d'audience, aucun compte.",
+                    "Les démonstrations (la chambre, les Flashs, Talka) marchent dans votre navigateur : ce que vous y écrivez n'est envoyé à personne et disparaît quand vous fermez la page. La caméra de votre appareil n'est pas utilisée.",
+                    "Pour s'ouvrir sans réseau, le site garde sur votre appareil une copie de ses pages, de ses styles, de ses polices et de ses images. Effacer les données du site dans votre navigateur la supprime.",
+                    "Les pages viennent de GitHub qui, comme tout hébergeur, reçoit votre adresse IP et le type de votre navigateur. Le site n'appelle aucun autre service. Les liens de partage (Messages, WhatsApp, Telegram, e-mail) n'ouvrent ces services que si vous les touchez.",
+                ],
+            )),
+    );
+    layout(
+        "Mentions légales et confidentialité — FLASHA",
+        "L'éditeur, l'hébergement, la licence et les données du site de FLASHA.",
+        Seo::new()
+            .canonical(format!("{}{}", url.trim_end_matches('/'), LEGAL))
+            .image(format!("{url}og.png")),
+        content,
+    )
+}
+
+/// Une page courte : hors réseau, ou introuvable.
+fn notice(stamp: &'static str, title: &'static str, text: &'static str, retry: bool) -> Element {
+    html::main().class("section notice").child(
+        div()
+            .class("wrap prose")
+            .child(span().class("stamp").text(stamp))
+            .child(h1().html(title))
+            .child(p().class("lead").text(text))
+            .child(
+                div()
+                    .class("hero__cta")
+                    .child(retry.then(|| a().class("btn btn--primary").href("").text("Réessayer")))
+                    .child(
+                        a().class(if retry {
+                            "btn btn--ghost"
+                        } else {
+                            "btn btn--primary"
+                        })
+                        .href("/")
+                        .text("Retour à l'accueil"),
+                    ),
+            ),
+    )
+}
+
+/// `GET /hors-ligne/` : ce que montre le service worker sans réseau, quand la page
+/// demandée n'a jamais été vue.
+async fn offline(_req: Request) -> Page {
+    layout(
+        "Pas de réseau — FLASHA",
+        "La page demandée n'est pas disponible sans réseau.",
+        Seo::new().noindex(true),
+        notice(
+            "HORS RÉSEAU",
+            "Pas de réseau, <em>pas de tirage</em>",
+            "Cette page n'a pas encore été gardée sur votre appareil. L'accueil, lui, s'ouvre sans réseau.",
+            true,
+        ),
+    )
+}
+
+/// Toute adresse inconnue.
+fn missing() -> Page {
+    layout(
+        "Page introuvable — FLASHA",
+        "Cette page n'existe pas.",
+        Seo::new().noindex(true),
+        notice(
+            "N° 404 · POSE MANQUÉE",
+            "Cette pose <em>n'existe pas</em>",
+            "La page a peut-être changé d'adresse. Le reste de la pellicule est à l'accueil.",
+            false,
+        ),
+    )
+    .status(404)
+}
+
+async fn not_found(_req: Request) -> Page {
+    missing()
 }
 
 fn app() -> App {
@@ -855,24 +1121,11 @@ fn app() -> App {
         relay::handler(relay.clone(), req)
     });
     app.health("/health");
+    app.get(LEGAL, legal);
+    app.get(OFFLINE, offline);
     // Installable comme une application : plein écran, hors connexion, nos icônes.
-    app.pwa(
-        Pwa::new("FLASHA")
-            .short_name("FLASHA")
-            .description("L'appli photo où chaque instant se révèle.")
-            .id("/")
-            .start_url("/")
-            .scope("/")
-            .display("standalone")
-            .orientation("portrait")
-            .lang("fr")
-            .theme_color(PAPER)
-            .background_color(PAPER)
-            .categories(["photo", "social"])
-            .icon("/icons/icon-192.png", "192x192", "image/png")
-            .icon("/icons/icon-512.png", "512x512", "image/png")
-            .maskable_icon("/icons/icon-maskable-512.png", "512x512", "image/png"),
-    );
+    pwa::routes(&mut app);
+    app.fallback(not_found);
     app
 }
 
@@ -944,6 +1197,79 @@ mod tests {
         assert!(manifest.contains("/icons/icon-512.png"), "{manifest}");
         assert!(manifest.contains("maskable"), "{manifest}");
         assert_eq!(client.get("/sw.js").await.status(), 200);
+    }
+
+    /// Le pied de page complet, sur chaque page, jusqu'à l'erreur 404.
+    #[tokio::test]
+    async fn every_page_has_the_whole_footer() {
+        let client = app().test().await;
+        for (path, status) in [
+            ("/", 200),
+            (LEGAL, 200),
+            (OFFLINE, 200),
+            ("/nulle-part", 404),
+        ] {
+            let res = client.get(path).await;
+            assert_eq!(res.status(), status, "{path}");
+            let html = res.text().replace("&#x27;", "'");
+            let footer = &html[html.rfind("<footer").expect("un pied de page")..];
+            for text in [
+                "© 2026 Maxime Nathan Lestage. Tous droits réservés.",
+                "FLASHA est un projet indépendant, sans lien avec Apple, WhatsApp ou Telegram.",
+                "<strong>Conçu et développé par Maxime Nathan Lestage</strong>",
+                r#"aria-label="Retour en haut de la page""#,
+                "Installer l'application",
+                "https://maxlestage.github.io/HOSTRIX/",
+                "https://github.com/maxlestage/FLASHA/issues",
+                "/mentions-legales/#licence",
+            ] {
+                assert!(footer.contains(text), "{path} : {text}");
+            }
+            // « #top » remonte tout en haut tant qu'aucun élément ne porte ce nom.
+            assert!(!html.contains(r#"id="top""#), "{path}");
+        }
+        // Les ancres du pied de page existent.
+        let home = client.get("/").await.text();
+        let legal = client.get(LEGAL).await.text();
+        for (page, start) in [(&home, "href=\"/#"), (&legal, "href=\"/mentions-legales/#")] {
+            for id in home.split(start).skip(1) {
+                let id = id.split('"').next().unwrap();
+                assert!(page.contains(&format!(r#"id="{id}""#)), "ancre {id}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn it_opens_offline() {
+        let client = app().test().await;
+        let manifest: paquets::serde_json::Value = client.get("/manifest.webmanifest").await.json();
+        assert_eq!(
+            (&manifest["id"], &manifest["scope"]),
+            (&json!("/"), &json!("/"))
+        );
+        assert_eq!(manifest["shortcuts"].as_array().map(Vec::len), Some(3));
+        for image in manifest["icons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(manifest["screenshots"].as_array().unwrap())
+        {
+            let src = image["src"].as_str().unwrap();
+            assert!(
+                std::path::Path::new("public").join(&src[1..]).is_file(),
+                "{src}"
+            );
+        }
+        let worker = client.get("/sw.js").await.text();
+        assert!(worker.contains(r#"const PREFIX = "flasha-";"#));
+        assert!(worker.contains("name.startsWith(PREFIX) && name !== CACHE"));
+        assert!(worker.contains(r#"const OFFLINE = "/hors-ligne/";"#));
+        assert!(!worker.contains("__"), "tous les noms sont remplis");
+        // Une autre version du site, un autre cache.
+        assert_ne!(pwa::worker("a"), pwa::worker("b"));
+        let page = client.get(OFFLINE).await.text();
+        assert!(page.contains("Pas de réseau") && page.contains("noindex"));
+        assert!(page.contains(r#"navigator.serviceWorker.register("/sw.js")"#));
     }
 
     #[test]

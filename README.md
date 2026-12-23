@@ -30,7 +30,7 @@ par un QR code. Les liens partagés s'affichent avec un aperçu (`public/og.png`
 
 ## Le site
 
-Une seule page, en français, **mobile first** : tout est conçu d'abord pour un écran de 320 px,
+Une page d'accueil, des mentions légales et une page hors ligne, en français, **mobile first** : tout est conçu d'abord pour un écran de 320 px,
 puis élargi par `min-width`. Aucune largeur fixe ne dépasse l'écran, rien ne défile horizontalement.
 
 - **Scène 2D** (`src/scene.rs`) : dans l'écran du téléphone du héros, des bulles de lumière

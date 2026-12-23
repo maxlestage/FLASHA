@@ -2714,23 +2714,214 @@ button {
   }
 }
 
+/* ----- Pages de texte ----- */
+
+.prose {
+  display: grid;
+  gap: 18px;
+  max-width: 820px;
+  justify-items: start;
+}
+
+.prose h1 {
+  font-size: clamp(2.2rem, 8vw, 3.6rem);
+  font-weight: 800;
+}
+
+.prose section {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 18px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.prose h2 {
+  margin-bottom: 4px;
+  font-size: 1.6rem;
+}
+
+.prose section p {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.prose section a {
+  color: var(--cyan);
+  font-weight: 600;
+}
+
 /* ----- Pied de page ----- */
 
 .foot {
-  padding: 40px 0 56px;
+  padding: 48px 0 calc(40px + env(safe-area-inset-bottom));
   border-top: 2px solid var(--ink);
 }
 
 .foot__inner {
   display: grid;
-  gap: 10px;
-  justify-items: center;
-  text-align: center;
+  gap: 36px;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+}
+
+.foot__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 20px;
+}
+
+.foot__brand {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  justify-items: start;
+  grid-column: 1 / -1;
+}
+
+.foot__brand p {
+  max-width: 38ch;
 }
 
 .foot__motto {
-  font: italic 700 1.4rem var(--display);
+  font: italic 700 1.4rem/1.2 var(--display);
   color: var(--cyan);
+}
+
+.foot__title {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ink);
+  font: 700 0.74rem/1.35 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.foot ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foot__col a {
+  display: inline-block;
+  padding: 6px 0;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.foot__col a:hover {
+  color: var(--cyan);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.foot__install {
+  display: grid;
+  gap: 14px;
+}
+
+.foot__install .install {
+  margin: 0;
+}
+
+.foot__install details {
+  max-width: 640px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+
+.foot__install summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 50px;
+  padding: 0 18px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.foot__install summary::-webkit-details-marker {
+  display: none;
+}
+
+.foot__install summary::after {
+  content: "+";
+  font: 700 1.3rem/1 var(--mono);
+}
+
+.foot__install details[open] summary::after {
+  content: "–";
+}
+
+.foot__install ul {
+  display: grid;
+  gap: 10px;
+  padding: 4px 18px 18px;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+
+.foot__install li strong {
+  color: var(--ink);
+}
+
+.foot__end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 20px;
+  align-items: start;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.foot__end > * {
+  grid-column: 1;
+}
+
+.foot__notice {
+  max-width: 66ch;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.foot__dash {
+  width: 40px;
+  height: 4px;
+  margin: 10px 0 2px;
+  background: var(--halo);
+}
+
+.foot__up {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  transition: transform 0.18s var(--ease), background 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.foot__up:hover {
+  background: var(--cyan);
+  color: var(--on-cyan);
+  transform: translateY(-3px);
+}
+
+/* Rien à installer dans l'application installée */
+@media (display-mode: standalone) {
+  .foot__install {
+    display: none;
+  }
 }
 
 /* ----- Apparition au défilement (sans JavaScript) ----- */
@@ -2768,6 +2959,11 @@ button {
 
   .rolls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .foot__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 36px 24px;
   }
 
   .hero__cta .btn {
@@ -2827,6 +3023,15 @@ button {
 
   .top__nav a:hover::after {
     transform: scaleX(1);
+  }
+
+  .foot__grid {
+    grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr));
+    gap: 32px;
+  }
+
+  .foot__brand {
+    grid-column: auto;
   }
 
   .hero {

@@ -8,16 +8,21 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use paquets::active::pwa::version;
 use paquets::prelude::*;
 
+use super::{LEGAL, OFFLINE, missing, pwa};
+
 /// Les adresses absolues que la page écrit, à placer derrière le chemin de base.
-const ABSOLUTE: [&str; 8] = [
+const ABSOLUTE: [&str; 10] = [
+    "\"/\"",
+    "\"/#",
+    "\"/mentions-legales/",
     "\"/flasha.css",
     "\"/favicon.svg\"",
     "\"/fonts/",
     "\"/icons/",
     "\"/pkg/",
-    "\"/paquets/",
     "\"/manifest.webmanifest\"",
     "\"/sw.js\"",
 ];
@@ -62,12 +67,15 @@ pub async fn export(mut app: App, out: &Path, base: &str) -> io::Result<usize> {
     app.security(None);
     let client = app.test().await;
     let mut written = 0;
+    // L'empreinte de tout ce qui est publié, qui nomme le cache du service worker.
+    let mut fingerprint = Vec::new();
     let mut write = |path: &str, bytes: &[u8]| -> io::Result<()> {
         let file = out.join(path.trim_start_matches('/'));
         if let Some(parent) = file.parent() {
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(file, bytes)?;
+        fingerprint.push(version([path.as_bytes(), bytes]));
         written += 1;
         Ok(())
     };
@@ -83,15 +91,15 @@ pub async fn export(mut app: App, out: &Path, base: &str) -> io::Result<usize> {
         }
     };
 
-    let page = with_base(&get("/").await?.text(), &base);
-    write("index.html", page.as_bytes())?;
-    // Une seule page : toute adresse inconnue y mène.
-    write("404.html", page.as_bytes())?;
-
-    for file in ["/manifest.webmanifest", "/sw.js"] {
-        let body = get(file).await?.text();
-        write(file, with_base_everywhere(&body, &base).as_bytes())?;
+    for path in ["/", LEGAL, OFFLINE] {
+        let page = with_base(&get(path).await?.text(), &base);
+        write(&format!("{path}index.html"), page.as_bytes())?;
     }
+    write("404.html", with_base(&missing().render(), &base).as_bytes())?;
+    write(
+        "/manifest.webmanifest",
+        with_base_everywhere(&pwa::manifest(), &base).as_bytes(),
+    )?;
     for folder in ["public", "pkg"] {
         let root = Path::new(folder);
         let prefix = if folder == "pkg" { "pkg/" } else { "" };
@@ -107,7 +115,10 @@ pub async fn export(mut app: App, out: &Path, base: &str) -> io::Result<usize> {
     }
     // Les fichiers sont servis tels quels : pas de Jekyll sur GitHub Pages.
     write(".nojekyll", b"")?;
-    Ok(written)
+    // Le service worker en dernier : son cache porte l'empreinte de tout le reste.
+    let worker = pwa::worker(&version(&fingerprint));
+    std::fs::write(out.join("sw.js"), with_base_everywhere(&worker, &base))?;
+    Ok(written + 1)
 }
 
 /// Chaque fichier sous `dir`, récursivement.
@@ -142,11 +153,13 @@ mod tests {
 
     #[test]
     fn only_urls_get_the_base() {
-        let html = r##"<link href="/flasha.css?v=1"/><script src="/pkg/a.js"></script><a href="#offres">x</a><meta content="a"/>"##;
+        let html = r##"<link href="/flasha.css?v=1"/><script src="/pkg/a.js"></script><a href="#offres">x</a><a href="/#talka">y</a><a href="/">z</a><meta content="a"/>"##;
         let out = with_base(html, "/FLASHA");
         assert!(out.contains(r#""/FLASHA/flasha.css?v=1""#));
         assert!(out.contains(r#""/FLASHA/pkg/a.js""#));
         assert!(out.contains(r##""#offres""##));
+        assert!(out.contains(r##""/FLASHA/#talka""##));
+        assert!(out.contains(r#""/FLASHA/">z"#));
         assert!(
             out.contains(r#"content="a"/>"#),
             "self-closing tags are untouched"
